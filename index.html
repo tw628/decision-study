@@ -134,13 +134,13 @@
   .gbar{position:relative;height:12px;background:rgba(255,255,255,.16);border-radius:6px;overflow:hidden}
   .gbar .ghost,.gbar .fill{position:absolute;top:0;bottom:0;left:0;border-radius:6px}
   .pcard.right .gbar .ghost,.pcard.right .gbar .fill{left:auto;right:0}
-  .gbar .ghost{background:#ff9f7f;transition:width 1.1s ease .55s}
+  .gbar .ghost{background:#fff1b8;transition:width 1.1s ease .55s}
   .gbar .fill{background:linear-gradient(90deg,#ffd54a,#ffb300);transition:width .7s cubic-bezier(.3,.7,.3,1)}
   .vs{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px;min-width:76px}
   .vs .rlab{font-family:Fredoka,inherit;font-size:.72rem;letter-spacing:2px;opacity:.75}
   .vs .rnum{font-family:Fredoka,inherit;font-size:2rem;font-weight:700;line-height:1}
   .vs .vsb{margin-top:6px;font-family:Fredoka,inherit;font-weight:700;font-size:.8rem;background:#ffcf33;color:#3a2a00;border-radius:999px;padding:2px 9px}
-  .pop{position:absolute;font-family:Fredoka,inherit;font-weight:700;font-size:1.15rem;color:#ffb4a0;opacity:0;pointer-events:none}
+  .pop{position:absolute;font-family:Fredoka,inherit;font-weight:700;font-size:1.25rem;color:#ffd54a;opacity:0;pointer-events:none}
   .pop.go{animation:popUp 1.5s ease-out .3s forwards}
   @keyframes popUp{0%{opacity:0;transform:translateY(8px) scale(.8)}20%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(-22px) scale(1)}}
   .coin-drop{position:absolute;width:14px;height:14px;opacity:0;pointer-events:none}
@@ -215,6 +215,12 @@
   .steps{margin:0 0 6px;padding-left:22px}
   .steps li{margin:4px 0}
   @media (max-width:560px){.opts2{grid-template-columns:1fr}}
+
+  .tablewrap{margin-top:12px}
+  .tcap{font-size:.8rem;color:var(--muted);margin:0 0 4px 2px;letter-spacing:.3px}
+  .paytable.compact{margin:0;font-size:.9rem}
+  .paytable.compact th,.paytable.compact td{padding:7px 8px}
+  .paytable td.hl{background:#fff4c2;box-shadow:inset 0 0 0 2px #ffcf33}
 </style>
 </head>
 <body>
@@ -232,8 +238,10 @@ const TEST_MODE = location.hash === '#test';
 const FORCED_COND = +((location.hash.match(/^#c([1-3])$/)||[])[1] || 0);
 const MECH = 'tf2t';                 // Tit-for-Two-Tats：受試者連續兩回合背叛，對手才背叛
 const N_ROUNDS = 8;
-const START_COINS = 40;
-const LOSS = {CC:[2,2], CD:[5,0], DC:[0,5], DD:[4,4]};  // key = 受試者 + 對手；值 = [受試者失去, 對手失去]（等價於 3/0/5/1）
+/* 加分制：從 0 開始累積。key = 受試者 + 對手；值 = [受試者得到, 對手得到] */
+const GAIN = {CC:[3,3], CD:[0,5], DC:[5,0], DD:[1,1]};
+const START_COINS = 0;
+const MAX_COINS = N_ROUNDS * Math.max(...Object.values(GAIN).flat());   // 血條與折線圖的上限
 const THINK_MIN = 2000, THINK_MAX = 4000;               // 各組相同的等待時間（毫秒）
 const YOU_COLOR = '#2a78d6', PARTNER_COLOR = '#7a6fd0';
 /* Alex 的對話：每回合從題庫隨機挑選、不重複，內容中性，不承諾、不說服 */
@@ -317,16 +325,16 @@ function hud(r, {from=null, status='', reveal=null}={}){
   const cur=D.hist[D.hist.length-1], prev=from||cur;
   const card=(side,id,icon,name,a,b,loss)=>`<div class="pcard ${side}" style="position:relative">
       <div class="who"><span class="ic">${icon}</span><span>${name}</span></div>
-      <div class="coinline">${side==='right'?'':COIN_SVG}<span id="${id}n">${a}</span>${side==='right'?COIN_SVG:''}<small>/ ${START_COINS}</small></div>
-      <div class="gbar"><div class="ghost" id="${id}g" style="width:${a/START_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${a/START_COINS*100}%"></div></div>
-      ${loss!=null?`<div class="pop" id="${id}l" style="${side==='right'?'left':'right'}:12px;top:8px">${loss?'−'+loss:'±0'}</div>`:''}
+      <div class="coinline">${side==='right'?'':COIN_SVG}<span id="${id}n">${a}</span>${side==='right'?COIN_SVG:''}</div>
+      <div class="gbar"><div class="ghost" id="${id}g" style="width:${a/MAX_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${a/MAX_COINS*100}%"></div></div>
+      ${loss!=null?`<div class="pop" id="${id}l" style="${side==='right'?'left':'right'}:12px;top:8px">+${loss}</div>`:''}
     </div>`;
   const lr = from ? D.rounds[D.rounds.length-1] : null;
   return `<div class="arena">
     <div class="arena-top">
-      ${card('left','hy',ICON.you,'You',prev.you,cur.you, lr?lr.lost:null)}
+      ${card('left','hy',ICON.you,'You',prev.you,cur.you, lr?lr.gained:null)}
       <div class="vs"><div class="rlab">ROUND</div><div class="rnum">${r}</div><div class="vsb">VS</div></div>
-      ${card('right','hp',partnerIcon(),partnerName(),prev.partner,cur.partner, lr?lr.partner_lost:null)}
+      ${card('right','hp',partnerIcon(),partnerName(),prev.partner,cur.partner, lr?lr.partner_gained:null)}
     </div>
     ${reveal||''}
     ${status?`<div class="arena-status">${status}</div>`:''}
@@ -335,9 +343,9 @@ function hud(r, {from=null, status='', reveal=null}={}){
 function pcardHTML(side,id,icon,name,val,loss){
   return `<div class="pcard ${side==='you'?'right':''}" style="position:relative">
       <div class="who"><span class="ic">${icon}</span><span>${name}</span></div>
-      <div class="coinline">${COIN_SVG}<span id="${id}n">${val}</span><small>/ ${START_COINS}</small></div>
-      <div class="gbar"><div class="ghost" id="${id}g" style="width:${val/START_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${val/START_COINS*100}%"></div></div>
-      ${loss!=null?`<div class="pop" id="${id}l" style="${side==='you'?'left':'right'}:4px;top:2px">${loss?'−'+loss:'±0'}</div>`:''}
+      <div class="coinline">${COIN_SVG}<span id="${id}n">${val}</span></div>
+      <div class="gbar"><div class="ghost" id="${id}g" style="width:${val/MAX_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${val/MAX_COINS*100}%"></div></div>
+      ${loss!=null?`<div class="pop" id="${id}l" style="${side==='you'?'left':'right'}:4px;top:2px">+${loss}</div>`:''}
     </div>`;
 }
 function board(r, {left='', right='', from=null, sub=''}={}){
@@ -346,8 +354,8 @@ function board(r, {left='', right='', from=null, sub=''}={}){
   return `<div class="board">
     <div class="roundbar"><div class="rn">ROUND ${r}</div><div class="rs">${sub||'You and your partner choose at the same time. Neither of you sees the other’s choice until both have chosen.'}</div></div>
     <div class="cols">
-      <div class="col partner">${pcardHTML('partner','hp',partnerIcon(),partnerName(),prev.partner, lr?lr.partner_lost:null)}<div id="leftBody" style="display:flex;flex-direction:column;gap:12px;flex:1">${left}</div></div>
-      <div class="col you">${pcardHTML('you','hy',ICON.you,'You',prev.you, lr?lr.lost:null)}<div id="rightBody" style="display:flex;flex-direction:column;gap:12px;flex:1">${right}</div></div>
+      <div class="col partner">${pcardHTML('partner','hp',partnerIcon(),partnerName(),prev.partner, lr?lr.partner_gained:null)}<div id="leftBody" style="display:flex;flex-direction:column;gap:12px;flex:1">${left}</div></div>
+      <div class="col you">${pcardHTML('you','hy',ICON.you,'You',prev.you, lr?lr.gained:null)}<div id="rightBody" style="display:flex;flex-direction:column;gap:12px;flex:1">${right}</div></div>
     </div></div>`;
 }
 function choosingStatus(){
@@ -356,22 +364,26 @@ function choosingStatus(){
   const txt = D.condition===1 ? 'Your partner is choosing…' : 'The AI system is choosing…';
   return `<div class="status"><span class="mini-spin"></span><span>${txt}</span></div>`;
 }
+function coinTable(hl=null, compact=false, generic=false){
+  const pn = generic ? 'Partner' : partnerName();
+  const cell=k=>{ const [y,p]=GAIN[k];
+    return `<td class="${hl===k?'hl':''}"><div class="pay"><div><span class="who-l">You</span> <b>+${y}</b></div><div class="muted"><span class="who-l">${pn}</span> +${p}</div></div></td>`; };
+  return `<table class="matrix paytable${compact?' compact':''}">
+    <tr><th></th><th>${pn} cooperates</th><th>${pn} defects</th></tr>
+    <tr><th>You cooperate</th>${cell('CC')}${cell('CD')}</tr>
+    <tr><th>You defect</th>${cell('DC')}${cell('DD')}</tr></table>`;
+}
 function animateHud(){
   const cur=D.hist[D.hist.length-1], prev=D.hist[D.hist.length-2];
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     [['hy','you'],['hp','partner']].forEach(([id,k])=>{
-      const pct=cur[k]/START_COINS*100;
-      document.getElementById(id+'f').style.width=pct+'%'; document.getElementById(id+'g').style.width=pct+'%';
+      const pct=cur[k]/MAX_COINS*100;
+      const g=document.getElementById(id+'g'), f=document.getElementById(id+'f');
+      g.style.transition='width .45s ease'; f.style.transition='width .8s cubic-bezier(.3,.7,.3,1) .5s';
+      g.style.width=pct+'%'; f.style.width=pct+'%';
       const l=document.getElementById(id+'l'); if(l) l.classList.add('go');
       const nEl=document.getElementById(id+'n'); let v=prev[k];
-      const step=()=>{ if(v>cur[k]){ v--; nEl.textContent=v; setTimeout(step,70);} }; setTimeout(step,300);
-      // 掉落的金幣
-      const lost=prev[k]-cur[k], bar=document.getElementById(id+'f').parentElement, host=bar.parentElement;
-      for(let i=0;i<Math.min(lost,5);i++){
-        const c=document.createElement('div'); c.className='coin-drop'; c.innerHTML=COIN_SVG.replace(/width="22" height="22"/,'width="14" height="14"');
-        c.style.left=(k==='you'?(100-pct):pct)+'%'; c.style.top=(bar.offsetTop)+'px'; c.style.setProperty('--dx',(Math.random()*40-20)+'px');
-        c.style.animationDelay=(0.3+i*0.12)+'s'; host.appendChild(c); requestAnimationFrame(()=>c.classList.add('go'));
-      }
+      const step=()=>{ if(v<cur[k]){ v++; nEl.textContent=v; setTimeout(step,90);} }; setTimeout(step,400);
     });
   }));
 }
@@ -382,15 +394,15 @@ function ava(size, thinking=false){
 function hpRow(id, name, color, from, to, loss){
   return `<div class="hp-row">
     <div class="hp-name"><i style="background:${color}"></i>${name}</div>
-    <div class="hp"><div class="ghost" id="${id}g" style="width:${from/START_COINS*100}%"></div>
-      <div class="fill" id="${id}f" style="width:${from/START_COINS*100}%;background:${color}"></div></div>
-    <div class="hp-num"><b id="${id}n">${from}</b> / ${START_COINS}</div>
-    ${loss!=null?`<div class="float-loss" id="${id}l">${loss?'−'+loss:'±0'}</div>`:''}
+    <div class="hp"><div class="ghost" id="${id}g" style="width:${from/MAX_COINS*100}%"></div>
+      <div class="fill" id="${id}f" style="width:${from/MAX_COINS*100}%;background:${color}"></div></div>
+    <div class="hp-num"><b id="${id}n">${from}</b></div>
+    ${loss!=null?`<div class="float-loss" id="${id}l">+${loss}</div>`:''}
   </div>`;
 }
 function sparkline(){
   const w=560,h=74,px=10,py=8, n=N_ROUNDS;
-  const X=i=>px+i*(w-2*px)/n, Y=v=>py+(1-v/START_COINS)*(h-2*py);
+  const X=i=>px+i*(w-2*px)/n, Y=v=>py+(1-v/MAX_COINS)*(h-2*py);
   const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${D.hist.map((p,i)=>`${X(i)},${Y(p[k])}`).join(' ')}"/>`+
      D.hist.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p[k])}" r="3.2" fill="${c}" stroke="#fff" stroke-width="1.5"/>`).join('');
   let grid=''; for(let i=0;i<=n;i++) grid+=`<line x1="${X(i)}" x2="${X(i)}" y1="${py}" y2="${h-py}" stroke="#f0efeb"/>`;
@@ -403,8 +415,8 @@ function coinsPanel({animate=false, compact=false}={}){
   const cur=D.hist[D.hist.length-1], prev=animate?D.hist[D.hist.length-2]:cur;
   const lr = animate ? D.rounds[D.rounds.length-1] : null;
   return `<div class="coins${compact?' compact':''}">
-    ${hpRow('hy','You',YOU_COLOR,prev.you,cur.you, animate?lr.lost:null)}
-    ${hpRow('hp',partnerShort(),PARTNER_COLOR,prev.partner,cur.partner, animate?lr.partner_lost:null)}
+    ${hpRow('hy','You',YOU_COLOR,prev.you,cur.you, animate?lr.gained:null)}
+    ${hpRow('hp',partnerShort(),PARTNER_COLOR,prev.partner,cur.partner, animate?lr.partner_gained:null)}
     ${compact?'':sparkline()}
   </div>`;
 }
@@ -412,12 +424,12 @@ function animateCoins(){
   const cur=D.hist[D.hist.length-1], prev=D.hist[D.hist.length-2];
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     [['hy','you'],['hp','partner']].forEach(([id,k])=>{
-      const pct = cur[k]/START_COINS*100;
+      const pct = cur[k]/MAX_COINS*100;
       document.getElementById(id+'f').style.width = pct+'%';
       document.getElementById(id+'g').style.width = pct+'%';
       const l=document.getElementById(id+'l'); if(l) l.classList.add('go');
       const nEl=document.getElementById(id+'n'); let v=prev[k];
-      const step=()=>{ if(v>cur[k]){ v--; nEl.textContent=v; setTimeout(step,70);} }; setTimeout(step,250);
+      const step=()=>{ if(v<cur[k]){ v++; nEl.textContent=v; setTimeout(step,70);} }; setTimeout(step,250);
     });
   }));
 }
@@ -519,48 +531,35 @@ function screenStart(){
 
 /* ===================== 2. 遊戲說明＋理解檢查 ===================== */
 function screenInstructions(err=false){
-  const cell=(you,partner)=>`<div class="pay"><div><span class="who-l">You</span> ${you?'−'+you:'0'}</div><div class="muted"><span class="who-l">Partner</span> ${partner?'−'+partner:'0'}</div></div>`;
   render(`
     <h1>How the game works</h1>
 
     <div class="goalbox">
       <div class="gt">Your goal</div>
-      <p style="margin:0">You start with <b>${START_COINS} coins</b>. Try to <b>keep as many of your own coins as possible</b> by the end of the game.</p>    </div>
+      <p style="margin:0">You start with <b>0 coins</b>. Try to <b>earn as many coins as possible</b> by the end of the game.</p>    </div>
 
-    <h2>Each round, you choose one of two moves</h2>
-    <div class="opts2">
-      <div class="optcard"><div class="ot">COOPERATE</div><div class="od">Work with your partner.</div>
-        <ul><li>If your partner also cooperates: <b>you lose 2</b></li><li>If your partner defects: <b>you lose 5</b></li></ul></div>
-      <div class="optcard"><div class="ot">DEFECT</div><div class="od">Look out for yourself, at your partner's expense.</div>
-        <ul><li>If your partner cooperates: <b>you lose 0</b></li><li>If your partner also defects: <b>you lose 4</b></li></ul></div>
-    </div>
-    <p class="small muted">Your partner makes the same kind of choice, with the same rules.</p>
-
-    <h2>All four outcomes</h2>
-    <table class="matrix paytable">
-      <tr><th></th><th>Partner cooperates</th><th>Partner defects</th></tr>
-      <tr><th>You cooperate</th><td>${cell(2,2)}</td><td>${cell(5,0)}</td></tr>
-      <tr><th>You defect</th><td>${cell(0,5)}</td><td>${cell(4,4)}</td></tr>
-    </table>
+    <h2>Coins you earn each round</h2>
+    <p>In each round, you and your partner each choose <b>Cooperate</b> or <b>Defect</b>. How many coins each of you earns depends on both choices:</p>
+    ${coinTable(null,false,true)}
 
     <h2>What happens in each round</h2>
     <ol class="steps">
       <li>You guess how likely your partner is to cooperate.</li>
       <li>You and your partner choose <b>at the same time</b>. Neither of you sees the other's choice before choosing.</li>
-      <li>Both moves are revealed, and coins are taken away.</li>
+      <li>Both moves are revealed, and both of you earn coins.</li>
     </ol>
     <p class="small muted">You will play several rounds with the same partner.</p>
 
     <h2>Quick check</h2>
-    ${radios('cq3','1. What is your goal in this game?',[['own','Keep as many of my own coins as possible'],['beat','End with more coins than my partner'],['hurt','Make my partner lose as many coins as possible']])}
-    ${radios('cq1','2. If you cooperate and your partner defects, how many coins do you lose?',[[0,'0'],[2,'2'],[4,'4'],[5,'5']])}
-    ${radios('cq2','3. If you both cooperate, how many coins do you lose?',[[0,'0'],[2,'2'],[4,'4'],[5,'5']])}
+    ${radios('cq3','1. What is your goal in this game?',[['own','Earn as many coins as possible for myself'],['beat','End with more coins than my partner'],['hurt','Make my partner earn as few coins as possible']])}
+    ${radios('cq1','2. If you cooperate and your partner defects, how many coins do you earn?',[[0,'0'],[1,'1'],[3,'3'],[5,'5']])}
+    ${radios('cq2','3. If you both cooperate, how many coins do you earn?',[[0,'0'],[1,'1'],[3,'3'],[5,'5']])}
     ${err?'<div class="err">At least one answer is incorrect. Please read the rules above and try again.</div>':''}
     <div class="actions"><button class="btn" id="go">Continue</button></div>`);
   hookOpts();
   document.getElementById('go').onclick = ()=>{
     D.comprehension_attempts++;
-    if(val('cq3')==='own' && val('cq1')==='5' && val('cq2')==='2') screenIntro();
+    if(val('cq3')==='own' && val('cq1')===String(GAIN.CD[0]) && val('cq2')===String(GAIN.CC[0])) screenIntro();
     else screenInstructions(true);
   };
 }
@@ -658,7 +657,7 @@ function screenRound(r){
       <p class="small muted" style="margin:8px 0 0" id="hint">Answer the question above first.</p>
     </div>`;
   const left = `${choosingStatus()}<div class="spacer"></div><div class="facedown wait"><div class="t">Choosing…</div><div class="s">${partnerName()==='Partner'?'Your partner’s':partnerName()+'’s'} move will be revealed after you both choose</div></div>`;
-  render(board(r, {left, right}));
+  render(board(r, {left, right}) + `<div class="tablewrap"><div class="tcap">Coin table</div>${coinTable(null,true)}</div>`);
   const sl = document.getElementById('exp'), sv = document.getElementById('sv');
   let touched = false;
   const onTouch = ()=>{
@@ -677,12 +676,12 @@ function screenRound(r){
     if(!touched) return;
     app.querySelectorAll('.gcard').forEach(bb=>bb.disabled=true);
     const me = b.dataset.c, partner = partnerMove(r);
-    const [p1,p2] = LOSS[me+partner];
+    const [p1,p2] = GAIN[me+partner];
     const wait = THINK_MIN + Math.random()*(THINK_MAX-THINK_MIN);
     const before = D.hist[D.hist.length-1];
-    D.total -= p1; D.partner_total -= p2;
-    D.rounds.push({round:r, expect:+sl.value, choice:me, partner:partner, lost:p1, partner_lost:p2, coins_left:D.total,
-                   partner_coins_left:D.partner_total, wait_ms:Math.round(wait),
+    D.total += p1; D.partner_total += p2;
+    D.rounds.push({round:r, expect:+sl.value, choice:me, partner:partner, gained:p1, partner_gained:p2, coins_total:D.total,
+                   partner_coins_total:D.partner_total, wait_ms:Math.round(wait),
                    rt_choice_ms: Math.round(performance.now()-t0), alex_open: openMsg});
     // 你的選擇蓋牌鎖定；對手繼續「同時」選擇
     document.getElementById('rightBody').innerHTML =
@@ -711,7 +710,7 @@ function screenResult(r, before){
     ${board(r, {from: before, sub:'Both moves revealed',
         left: `${alexBlock}<div class="spacer"></div>${flip(partnerName()+' chose', x.partner, 0)}`,
         right: `<div class="spacer"></div>${flip('You chose', x.choice, 0)}`})}
-    <div class="coins" style="margin-top:12px">${sparkline()}</div>
+    <div class="tablewrap"><div class="tcap">Coin table · this round's result is highlighted</div>${coinTable(x.choice+x.partner,true)}</div>
     <div class="actions"><button class="btn" id="go">${r<N_ROUNDS?'Next round':'Continue'}</button></div>`);
   animateHud();
   document.getElementById('go').onclick = ()=> r<N_ROUNDS ? screenRound(r+1) : screenGameOver();
@@ -719,7 +718,7 @@ function screenResult(r, before){
 }
 function screenGameOver(){
   render(`<h1>The game is over</h1>
-    <p>You kept <b>${D.total}</b> of your ${START_COINS} coins.</p>
+    <p>You earned a total of <b>${D.total}</b> coins.</p>
     <p>Please answer a few final questions.</p>
     <div class="actions"><button class="btn" id="go">Continue</button></div>`);
   document.getElementById('go').onclick = ()=>screenTrust('post');
@@ -759,10 +758,10 @@ function rowData(){
   TRUST_ITEMS.forEach(t=>{ cols.push('post_'+t.id); row.push(D.postTrust[t.id]); });
   cols.push('post_ability_mean','post_benevolence_mean'); row.push(m(D.postTrust,'ability'), m(D.postTrust,'benevolence'));
   D.rounds.forEach(x=>{
-    ['expect','choice','partner','lost','coins_left','partner_coins_left','wait_ms','rt_choice_ms','alex_open','alex_reply'].forEach(k=>{ cols.push(`r${x.round}_${k}`); row.push(x[k]); });
+    ['expect','choice','partner','gained','coins_total','partner_coins_total','wait_ms','rt_choice_ms','alex_open','alex_reply'].forEach(k=>{ cols.push(`r${x.round}_${k}`); row.push(x[k]); });
   });
   const coop = D.rounds.filter(x=>x.choice==='C').length / D.rounds.length;
-  cols.push('coop_rate','coins_left_final'); row.push(coop.toFixed(3), D.total);
+  cols.push('coop_rate','coins_total_final'); row.push(coop.toFixed(3), D.total);
   Object.entries(D.post).forEach(([k,v])=>{ cols.push('check_'+k); row.push(v); });
   cols.push('started_at','finished_at'); row.push(D.started_at, D.finished_at);
   cols.push('smalltalk_1','smalltalk_2','is_test','save_note'); row.push((D.smalltalk||[])[0]||'', (D.smalltalk||[])[1]||'', D.is_test, 'web');
@@ -784,10 +783,10 @@ function screenDebrief(){
     <p class="muted small">Your participant code: ${D.pid}</p>
     ${TEST_MODE?`<details class="researcher" open>
       <summary>研究者檢視：本次資料（正式施測時隱藏）</summary>
-      <p class="small" style="margin-top:10px">機制：<b>Tit-for-Two-Tats</b>　信任（前→後）：<b>${(TRUST_ITEMS.reduce((a,t)=>a+D.pre[t.id],0)/4).toFixed(2)} → ${(TRUST_ITEMS.reduce((a,t)=>a+D.postTrust[t.id],0)/4).toFixed(2)}</b>　組別：<b>${D.condition}. ${COND[D.condition].key}</b>　剩餘金幣：<b>${D.total}</b>　理解檢查嘗試次數：<b>${D.comprehension_attempts}</b></p>
+      <p class="small" style="margin-top:10px">機制：<b>Tit-for-Two-Tats</b>　信任（前→後）：<b>${(TRUST_ITEMS.reduce((a,t)=>a+D.pre[t.id],0)/4).toFixed(2)} → ${(TRUST_ITEMS.reduce((a,t)=>a+D.postTrust[t.id],0)/4).toFixed(2)}</b>　組別：<b>${D.condition}. ${COND[D.condition].key}</b>　總金幣：<b>${D.total}</b>　理解檢查嘗試次數：<b>${D.comprehension_attempts}</b></p>
       <table class="summary">
-        <tr><th>回合</th><th>預期合作 %</th><th>受試者</th><th>對手</th><th>失去</th><th>剩餘</th></tr>
-        ${D.rounds.map(x=>`<tr><td>${x.round}</td><td>${x.expect}</td><td>${x.choice}</td><td>${x.partner}</td><td>−${x.lost}</td><td>${x.coins_left}</td></tr>`).join('')}
+        <tr><th>回合</th><th>預期合作 %</th><th>受試者</th><th>對手</th><th>得到</th><th>累積</th></tr>
+        ${D.rounds.map(x=>`<tr><td>${x.round}</td><td>${x.expect}</td><td>${x.choice}</td><td>${x.partner}</td><td>+${x.gained}</td><td>${x.coins_total}</td></tr>`).join('')}
       </table>
       <p class="small">CSV（一位受試者一列，可貼進 Excel／SPSS）：</p>
       <textarea id="csv" readonly>${csv()}</textarea>
