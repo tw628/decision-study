@@ -747,13 +747,14 @@ function screenPost(err=false){
     ${radios('suspicion','3. During the game, did you doubt the information you were given about your partner?',[['no','No'],['yes','Yes']])}
     <div class="q"><div class="q-label">If yes, why? (optional)</div><input type="text" id="susp_text" style="width:100%"></div>
     ${radios('simple_rule','4. Did your partner seem to follow a simple rule when making choices?',[['no','No'],['yes','Yes'],['unsure','Not sure']])}
-    ${err?'<div class="err">Please answer questions 1–4.</div>':''}
+    ${radios('ai_use','5. How often do you use AI chatbots (e.g., ChatGPT)?',[['never','Never'],['monthly','Monthly'],['weekly','Weekly'],['daily','Daily']])}
+    ${err?'<div class="err">Please answer questions 1–5.</div>':''}
     <div class="actions"><button class="btn" id="go">Submit</button></div>`);
   hookOpts();
   document.getElementById('go').onclick = ()=>{
-    const p = {mc_partner:val('mc_partner'), anthro:val('anthro'), suspicion:val('suspicion'), simple_rule:val('simple_rule'),
+    const p = {mc_partner:val('mc_partner'), anthro:val('anthro'), suspicion:val('suspicion'), simple_rule:val('simple_rule'), ai_use:val('ai_use'),
       suspicion_text:document.getElementById('susp_text').value.trim()};
-    if(!p.mc_partner||!p.anthro||!p.suspicion||!p.simple_rule) return screenPost(true);
+    if(!p.mc_partner||!p.anthro||!p.suspicion||!p.simple_rule||!p.ai_use) return screenPost(true);
     D.post = p; D.finished_at = new Date().toISOString();
     render(`<h1>Saving your responses…</h1><div class="spinner"></div><p class="center muted">Please do not close this page.</p>`);
     saveData().then(st => { D.save_status = st; screenDebrief(); });
