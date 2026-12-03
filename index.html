@@ -221,6 +221,16 @@
   .paytable.compact{margin:0;font-size:.9rem}
   .paytable.compact th,.paytable.compact td{padding:7px 8px}
   .paytable td.hl{background:#fff4c2;box-shadow:inset 0 0 0 2px #ffcf33}
+
+  /* 你／對手的顏色：藍色 = 你，紫色 = 對手 */
+  .pay{gap:5px}
+  .chip-you,.chip-partner{display:inline-block;min-width:96px;text-align:center;border-radius:999px;padding:3px 10px;font-size:.88rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .chip-you{background:#e3eefc;color:#1d5fb8;font-weight:700;border:1px solid #b9d3f5}
+  .chip-partner{background:#f0ebfb;color:#5b3fb0;font-weight:600;border:1px solid #d6caf3}
+  .t-you{color:#1d5fb8;font-weight:700}
+  .t-partner{color:#5b3fb0;font-weight:700}
+  .n-you{border-bottom:3px solid #6aa9ff;padding-bottom:1px}
+  .n-partner{border-bottom:3px solid #b9a2ff;padding-bottom:1px}
 </style>
 </head>
 <body>
@@ -291,12 +301,15 @@ const COND = {
      who:'Alex', thinking:'Alex is thinking…'}
 };
 
-const TRUST_ITEMS = [
+const TRUST_ITEMS = [   // adapted from Mayer & Davis (1999); shown interleaved (ability / benevolence)
   {id:'trust_abil1', dim:'ability',     text:'My partner is competent at playing this game.'},
-  {id:'trust_abil2', dim:'ability',     text:'My partner is capable of making smart decisions.'},
   {id:'trust_bene1', dim:'benevolence', text:'My partner will take my interests into account.'},
-  {id:'trust_bene2', dim:'benevolence', text:'I trust my partner to cooperate with me.'}
+  {id:'trust_abil2', dim:'ability',     text:'My partner is capable of making smart decisions.'},
+  {id:'trust_bene2', dim:'benevolence', text:'My partner would not knowingly do anything to hurt me.'},
+  {id:'trust_abil3', dim:'ability',     text:'My partner understands how this game works.'},
+  {id:'trust_bene3', dim:'benevolence', text:'My partner has good intentions toward me.'}
 ];
+const TRUST_COLS = [...TRUST_ITEMS].sort((a,b)=>a.id.localeCompare(b.id));   // data columns in id order
 
 /* ===================== 狀態 ===================== */
 const D = {
@@ -324,7 +337,7 @@ function partnerName(){ return D.condition===3 ? 'Alex' : (D.condition===2 ? 'AI
 function hud(r, {from=null, status='', reveal=null}={}){
   const cur=D.hist[D.hist.length-1], prev=from||cur;
   const card=(side,id,icon,name,a,b,loss)=>`<div class="pcard ${side}" style="position:relative">
-      <div class="who"><span class="ic">${icon}</span><span>${name}</span></div>
+      <div class="who"><span class="ic">${icon}</span><span class="${side==='you'?'n-you':'n-partner'}">${name}</span></div>
       <div class="coinline">${side==='right'?'':COIN_SVG}<span id="${id}n">${a}</span>${side==='right'?COIN_SVG:''}</div>
       <div class="gbar"><div class="ghost" id="${id}g" style="width:${a/MAX_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${a/MAX_COINS*100}%"></div></div>
       ${loss!=null?`<div class="pop" id="${id}l" style="${side==='right'?'left':'right'}:12px;top:8px">+${loss}</div>`:''}
@@ -342,7 +355,7 @@ function hud(r, {from=null, status='', reveal=null}={}){
 }
 function pcardHTML(side,id,icon,name,val,loss){
   return `<div class="pcard ${side==='you'?'right':''}" style="position:relative">
-      <div class="who"><span class="ic">${icon}</span><span>${name}</span></div>
+      <div class="who"><span class="ic">${icon}</span><span class="${side==='you'?'n-you':'n-partner'}">${name}</span></div>
       <div class="coinline">${COIN_SVG}<span id="${id}n">${val}</span></div>
       <div class="gbar"><div class="ghost" id="${id}g" style="width:${val/MAX_COINS*100}%"></div><div class="fill" id="${id}f" style="width:${val/MAX_COINS*100}%"></div></div>
       ${loss!=null?`<div class="pop" id="${id}l" style="${side==='you'?'left':'right'}:4px;top:2px">+${loss}</div>`:''}
@@ -367,11 +380,11 @@ function choosingStatus(){
 function coinTable(hl=null, compact=false, generic=false){
   const pn = generic ? 'Partner' : partnerName();
   const cell=k=>{ const [y,p]=GAIN[k];
-    return `<td class="${hl===k?'hl':''}"><div class="pay"><div><span class="who-l">You</span> <b>+${y}</b></div><div class="muted"><span class="who-l">${pn}</span> +${p}</div></div></td>`; };
+    return `<td class="${hl===k?'hl':''}"><div class="pay"><span class="chip-you">You +${y}</span><span class="chip-partner">${pn} +${p}</span></div></td>`; };
   return `<table class="matrix paytable${compact?' compact':''}">
-    <tr><th></th><th>${pn} cooperates</th><th>${pn} defects</th></tr>
-    <tr><th>You cooperate</th>${cell('CC')}${cell('CD')}</tr>
-    <tr><th>You defect</th>${cell('DC')}${cell('DD')}</tr></table>`;
+    <tr><th></th><th><span class="t-partner">${pn}</span> cooperates</th><th><span class="t-partner">${pn}</span> defects</th></tr>
+    <tr><th><span class="t-you">You</span> cooperate</th>${cell('CC')}${cell('CD')}</tr>
+    <tr><th><span class="t-you">You</span> defect</th>${cell('DC')}${cell('DD')}</tr></table>`;
 }
 function animateHud(){
   const cur=D.hist[D.hist.length-1], prev=D.hist[D.hist.length-2];
@@ -750,12 +763,12 @@ function screenPost(err=false){
 /* ===================== 7. Debrief＋資料 ===================== */
 function rowData(){
   const cols = ['pid','mechanism','condition','condition_label','assigned_by','random_pool','comprehension_attempts',
-    ...TRUST_ITEMS.map(t=>'pre_'+t.id),'pre_ability_mean','pre_benevolence_mean'];
+    ...TRUST_COLS.map(t=>'pre_'+t.id),'pre_ability_mean','pre_benevolence_mean'];
   const row = [D.pid, MECH, D.condition, COND[D.condition].key, D.condition_assigned_by, D.random_pool||'', D.comprehension_attempts,
-    ...TRUST_ITEMS.map(t=>D.pre[t.id])];
+    ...TRUST_COLS.map(t=>D.pre[t.id])];
   const m = (src,dim) => { const v = TRUST_ITEMS.filter(t=>t.dim===dim).map(t=>src[t.id]); return (v.reduce((a,b)=>a+b,0)/v.length).toFixed(2); };
   row.push(m(D.pre,'ability'), m(D.pre,'benevolence'));
-  TRUST_ITEMS.forEach(t=>{ cols.push('post_'+t.id); row.push(D.postTrust[t.id]); });
+  TRUST_COLS.forEach(t=>{ cols.push('post_'+t.id); row.push(D.postTrust[t.id]); });
   cols.push('post_ability_mean','post_benevolence_mean'); row.push(m(D.postTrust,'ability'), m(D.postTrust,'benevolence'));
   D.rounds.forEach(x=>{
     ['expect','choice','partner','gained','coins_total','partner_coins_total','wait_ms','rt_choice_ms','alex_open','alex_reply'].forEach(k=>{ cols.push(`r${x.round}_${k}`); row.push(x[k]); });
@@ -783,7 +796,7 @@ function screenDebrief(){
     <p class="muted small">Your participant code: ${D.pid}</p>
     ${TEST_MODE?`<details class="researcher" open>
       <summary>研究者檢視：本次資料（正式施測時隱藏）</summary>
-      <p class="small" style="margin-top:10px">機制：<b>Tit-for-Two-Tats</b>　信任（前→後）：<b>${(TRUST_ITEMS.reduce((a,t)=>a+D.pre[t.id],0)/4).toFixed(2)} → ${(TRUST_ITEMS.reduce((a,t)=>a+D.postTrust[t.id],0)/4).toFixed(2)}</b>　組別：<b>${D.condition}. ${COND[D.condition].key}</b>　總金幣：<b>${D.total}</b>　理解檢查嘗試次數：<b>${D.comprehension_attempts}</b></p>
+      <p class="small" style="margin-top:10px">機制：<b>Tit-for-Two-Tats</b>　信任（前→後）：<b>${(TRUST_ITEMS.reduce((a,t)=>a+D.pre[t.id],0)/TRUST_ITEMS.length).toFixed(2)} → ${(TRUST_ITEMS.reduce((a,t)=>a+D.postTrust[t.id],0)/TRUST_ITEMS.length).toFixed(2)}</b>　組別：<b>${D.condition}. ${COND[D.condition].key}</b>　總金幣：<b>${D.total}</b>　理解檢查嘗試次數：<b>${D.comprehension_attempts}</b></p>
       <table class="summary">
         <tr><th>回合</th><th>預期合作 %</th><th>受試者</th><th>對手</th><th>得到</th><th>累積</th></tr>
         ${D.rounds.map(x=>`<tr><td>${x.round}</td><td>${x.expect}</td><td>${x.choice}</td><td>${x.partner}</td><td>+${x.gained}</td><td>${x.coins_total}</td></tr>`).join('')}
